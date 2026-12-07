@@ -33,6 +33,7 @@ export interface ExperimentResultRecord {
   embeddingMs: number | null; searchMs: number | null; errorCategory: string | null; errorMessage: string | null;
 }
 export interface BenchmarkRepository {
+  checkEmbeddingCoverage(model: string): Promise<{ documentCount: number; embeddingCount: number }>;
   createExperiment(record: ExperimentRecord): Promise<void>;
   updateExperiment(id: string, patch: Partial<ExperimentRecord>): Promise<void>;
   saveResult(record: ExperimentResultRecord): Promise<void>;
@@ -62,10 +63,14 @@ export async function runBenchmark(
   if (!options.label.trim()) throw new Error("label is required.");
   if (!Number.isInteger(options.topK) || options.topK <= 0) throw new Error("topK must be a positive integer.");
   for (const k of options.ks) if (!Number.isInteger(k) || k <= 0 || k > options.topK) throw new Error("Each k must be a positive integer no greater than topK.");
+  const coverage = await dependencies.repository.checkEmbeddingCoverage(dependencies.embeddingModel);
+  if (coverage.embeddingCount !== coverage.documentCount) {
+    throw new Error(`Missing embeddings for model ${dependencies.embeddingModel}: found ${coverage.embeddingCount} rows for ${coverage.documentCount} documents. Run npm run embed -- --model ${dependencies.embeddingModel} first.`);
+  }
   const now = dependencies.now ?? (() => new Date());
   const experiment: ExperimentRecord = {
     id: (dependencies.id ?? randomUUID)(), label: options.label, status: "queued",
-    config: { topK: options.topK, ks: options.ks }, datasetManifest: dependencies.datasetManifest,
+    config: { topK: options.topK, ks: options.ks, model: dependencies.embeddingModel }, datasetManifest: dependencies.datasetManifest,
     embeddingModel: dependencies.embeddingModel, appVersion: dependencies.appVersion ?? null,
     startedAt: null, completedAt: null, aggregateMetrics: null, latency: null, errorSummary: null,
   };
@@ -94,18 +99,25 @@ export async function runBenchmark(
     throw error;
   }
   const relevantByQuery = new Map<string, string[]>();
-  for (const qrel of qrels) if (qrel.grade > 0) {
+  const gradesByQuery = new Map<string, Record<string, number>>();
+  for (const qrel of qrels) {
+    const grades = gradesByQuery.get(qrel.queryId) ?? {};
+    grades[qrel.docId] = qrel.grade;
+    gradesByQuery.set(qrel.queryId, grades);
+    if (qrel.grade <= 0) continue;
     const docs = relevantByQuery.get(qrel.queryId) ?? [];
     docs.push(qrel.docId); relevantByQuery.set(qrel.queryId, docs);
   }
   const scored: CaseResult[] = [];
   const latencies: number[] = [];
   let failedCount = 0;
+  let emptyRetrievalCount = 0;
   const errors: string[] = [];
   for (const query of queries) {
-    const evaluationCase: EvalCase = { caseId: query.id, relevant: relevantByQuery.get(query.id) ?? [] };
+    const evaluationCase: EvalCase = { caseId: query.id, relevant: relevantByQuery.get(query.id) ?? [], grades: gradesByQuery.get(query.id) ?? {} };
     try {
       const response = await dependencies.retriever.retrieve(query.text, { topK: options.topK });
+      if (response.results.length === 0) emptyRetrievalCount++;
       latencies.push(response.timing.embeddingMs + response.timing.searchMs);
       const evaluation = evaluateCase(evaluationCase, response.results, options.ks);
       scored.push(evaluation);
@@ -121,11 +133,12 @@ export async function runBenchmark(
     }
   }
   const result = aggregate(scored);
-  experiment.status = failedCount ? "completed_with_errors" : "completed";
+  const allExpectedRetrievalsEmpty = queries.length === 300 && emptyRetrievalCount === 300 && failedCount === 0;
+  experiment.status = allExpectedRetrievalsEmpty ? "failed" : failedCount ? "completed_with_errors" : "completed";
   experiment.completedAt = now();
   experiment.aggregateMetrics = result;
   experiment.latency = { p50: percentile(latencies, 50), p95: percentile(latencies, 95) };
-  experiment.errorSummary = errors.length ? errors.join("\n") : null;
+  experiment.errorSummary = allExpectedRetrievalsEmpty ? "all retrievals empty" : errors.length ? errors.join("\n") : null;
   if (!canTransitionExperiment("running", experiment.status)) throw new Error(`Invalid experiment transition running -> ${experiment.status}.`);
   await dependencies.repository.updateExperiment(experiment.id, {
     status: experiment.status, completedAt: experiment.completedAt, aggregateMetrics: result,

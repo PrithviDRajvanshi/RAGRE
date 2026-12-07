@@ -18,6 +18,7 @@ describe("evaluateCase", () => {
     expect(result.metrics["recall@5"]).toBeCloseTo(2 / 3);
     expect(result.metrics["precision@5"]).toBe(0.4);
     expect(result.metrics.rr).toBe(0.5);
+    expect(result.metrics["ndcg@5"]).toBeDefined();
     expect(result.flags).toContain("short_result_list");
   });
 
@@ -55,6 +56,8 @@ describe("evaluateCase", () => {
       "precision@1": 0,
       "recall@3": 0,
       "precision@3": 0,
+      "ndcg@1": 0,
+      "ndcg@3": 0,
     });
     expect(result.flags).toEqual(["short_result_list"]);
   });
@@ -70,6 +73,15 @@ describe("evaluateCase", () => {
     expect(result.metrics["precision@1"]).toBe(1);
     expect(result.metrics.rr).toBe(1);
     expect(result.flags).toEqual([]);
+  });
+
+  it("calculates graded nDCG using ideal ordering and deduplicated results", () => {
+    const result = evaluateCase(
+      { caseId: "graded", relevant: ["A", "B", "C"], grades: { A: 3, B: 2, C: 1 } },
+      [item("D", 1), item("A", 2), item("A", 3), item("E", 4), item("B", 5)],
+      [4],
+    );
+    expect(result.metrics["ndcg@4"]).toBeCloseTo(0.608, 3);
   });
 
   it.each([0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY])(
@@ -103,6 +115,7 @@ describe("aggregate", () => {
         rr: 0.5,
         "recall@1": 0.5,
         "precision@1": 0.5,
+        "ndcg@1": 0.5,
       },
     });
   });

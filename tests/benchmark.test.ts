@@ -9,6 +9,8 @@ class MemoryRepository implements BenchmarkRepository {
   results: ExperimentResultRecord[] = [];
   queries = [{ id: "q1", text: "claim" }, { id: "q2", text: "unlabeled" }, { id: "q3", text: "error" }];
   qrels = [{ queryId: "q1", docId: "d1", grade: 1 }];
+  embeddingCoverage = { documentCount: 3, embeddingCount: 3 };
+  async checkEmbeddingCoverage(_model: string) { return this.embeddingCoverage; }
   async createExperiment(record: ExperimentRecord) { this.experiment = structuredClone(record); }
   async updateExperiment(_id: string, patch: Partial<ExperimentRecord>) { Object.assign(this.experiment, patch); }
   async saveResult(record: ExperimentResultRecord) { this.results.push(structuredClone(record)); }
@@ -46,9 +48,33 @@ describe("benchmark helpers", () => {
       id: () => "experiment-1", now: () => new Date("2026-01-01T00:00:00Z"),
     });
     expect(result.status).toBe("completed_with_errors");
-    expect(result.aggregateMetrics).toEqual({ scoredCount: 1, skippedCount: 1, metrics: { rr: 1, "recall@1": 1, "precision@1": 1 } });
+    expect(result.aggregateMetrics).toEqual({ scoredCount: 1, skippedCount: 1, metrics: { rr: 1, "recall@1": 1, "precision@1": 1, "ndcg@1": 1 } });
     expect(repository.results.map((row) => row.status)).toEqual(["success", "skipped", "failed"]);
     expect(repository.results[2]).toMatchObject({ metrics: null, errorCategory: "EMBEDDING_ERROR" });
     expect(result.latency).toEqual({ p50: null, p95: null });
+  });
+
+  it("rejects incomplete model embedding coverage before creating an experiment", async () => {
+    const repository = new MemoryRepository();
+    repository.embeddingCoverage = { documentCount: 10, embeddingCount: 9 };
+    await expect(runBenchmark({ label: "missing", topK: 1, ks: [1] }, {
+      repository,
+      retriever: { async retrieve() { throw new Error("must not retrieve"); } },
+      embeddingModel: "Xenova/all-MiniLM-L12-v2", datasetManifest: {},
+    })).rejects.toThrow(/Missing embeddings for model Xenova\/all-MiniLM-L12-v2: found 9 rows for 10 documents/);
+    expect(repository.experiment).toBeUndefined();
+  });
+
+  it("marks all 300 empty retrievals as failed", async () => {
+    const repository = new MemoryRepository();
+    repository.queries = Array.from({ length: 300 }, (_, index) => ({ id: `q${index}`, text: `claim ${index}` }));
+    const result = await runBenchmark({ label: "empty", topK: 1, ks: [1] }, {
+      repository,
+      retriever: { async retrieve() { return { results: [], timing: { embeddingMs: 1, searchMs: 1 } }; } },
+      embeddingModel: "fixture-model", datasetManifest: {}, id: () => "empty-run",
+    });
+    expect(result.status).toBe("failed");
+    expect(result.errorSummary).toBe("all retrievals empty");
+    expect(repository.results).toHaveLength(300);
   });
 });

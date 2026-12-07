@@ -15,7 +15,8 @@
     "db:migrate": "tsx src/scripts/migrate.ts",
     "data:import": "tsx src/scripts/import-scifact.ts",
     "embed": "tsx src/scripts/embed-documents.ts",
-    "benchmark": "tsx src/scripts/benchmark.ts"
+    "benchmark": "tsx src/scripts/benchmark.ts",
+    "compare": "tsx src/scripts/compare.ts"
   },
   "dependencies": {
     "@huggingface/transformers": "^4.3.2",

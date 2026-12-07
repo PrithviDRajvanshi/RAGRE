@@ -59,3 +59,20 @@ export function reciprocalRank(
   const firstRelevant = retrieved.find((item) => relevant.has(item.documentId));
   return firstRelevant ? 1 / firstRelevant.rank : 0;
 }
+
+/** Graded nDCG: gain is 2^grade - 1 and discount is log2(position + 1). */
+export function ndcgAtK(grades: Record<string, number>, retrieved: RankedItem[], k: number): number | null {
+  validateK(k);
+  const gain = (grade: number) => Math.pow(2, grade) - 1;
+  const dcg = retrieved.slice(0, k).reduce((sum, item, index) => {
+    const grade = grades[item.documentId] ?? 0;
+    if (!Number.isFinite(grade) || grade < 0) throw new Error(`Invalid relevance grade for ${item.documentId}.`);
+    return sum + gain(grade) / Math.log2(index + 2);
+  }, 0);
+  const ideal = Object.values(grades).map((grade) => {
+    if (!Number.isFinite(grade) || grade < 0) throw new Error("Relevance grades must be finite, non-negative numbers.");
+    return grade;
+  }).sort((a, b) => b - a).slice(0, k);
+  const idcg = ideal.reduce((sum, grade, index) => sum + gain(grade) / Math.log2(index + 2), 0);
+  return idcg === 0 ? null : dcg / idcg;
+}
