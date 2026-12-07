@@ -16,15 +16,22 @@
     "data:import": "tsx src/scripts/import-scifact.ts",
     "embed": "tsx src/scripts/embed-documents.ts",
     "benchmark": "tsx src/scripts/benchmark.ts",
-    "compare": "tsx src/scripts/compare.ts"
+    "compare": "tsx src/scripts/compare.ts",
+    "api": "tsx src/api/server.ts",
+    "ui": "npm --prefix frontend run dev"
   },
   "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^5.1.0",
+    "zod": "^4.1.12",
     "@huggingface/transformers": "^4.3.2",
     "dotenv": "^18.0.8",
     "fflate": "^0.8.3",
     "pg": "^8.23.1"
   },
   "devDependencies": {
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.5",
     "@types/node": "^26.6.5",
     "@types/pg": "^8.23.1",
     "tsx": "^4.23.15",

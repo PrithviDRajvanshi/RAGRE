@@ -6,6 +6,7 @@ CREATE TABLE experiments (
   dataset_manifest jsonb NOT NULL,
   embedding_model text NOT NULL,
   app_version text,
+  created_at timestamptz NOT NULL DEFAULT now(),
   started_at timestamptz,
   completed_at timestamptz,
   aggregate_metrics jsonb,
