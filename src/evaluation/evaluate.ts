@@ -1,6 +1,7 @@
 import {
   dedupeAndRerank,
   precisionAtK,
+  ndcgAtK,
   recallAtK,
   reciprocalRank,
   validateK,
@@ -15,7 +16,11 @@ export function evaluateCase(
   for (const k of ks) validateK(k);
 
   const relevant = new Set(evaluationCase.relevant);
-  if (relevant.size === 0) {
+  const grades = {
+    ...Object.fromEntries(evaluationCase.relevant.map((id) => [id, 1])),
+    ...evaluationCase.grades,
+  };
+  if (relevant.size === 0 && !Object.values(grades).some((grade) => grade > 0)) {
     return {
       caseId: evaluationCase.caseId,
       status: "skipped",
@@ -26,14 +31,13 @@ export function evaluateCase(
   }
 
   const ranked = dedupeAndRerank(retrieved);
-  const metrics: Record<string, number | null> = {
-    rr: reciprocalRank(relevant, ranked),
-  };
+  const metrics: Record<string, number | null> = { rr: reciprocalRank(relevant, ranked) };
   const flags = new Set<string>();
 
   for (const k of new Set(ks)) {
     metrics[`recall@${k}`] = recallAtK(relevant, ranked, k);
     metrics[`precision@${k}`] = precisionAtK(relevant, ranked, k);
+    metrics[`ndcg@${k}`] = ndcgAtK(grades, ranked, k);
     if (ranked.length < k) flags.add("short_result_list");
   }
 

@@ -7,6 +7,7 @@ export interface RankedItem {
 export interface EvalCase {
   caseId: string;
   relevant: string[];
+  grades?: Record<string, number>;
 }
 
 export interface CaseResult {
