@@ -44,6 +44,7 @@ export interface BenchmarkOptions { label: string; topK: number; ks: number[] }
 export interface BenchmarkDependencies {
   repository: BenchmarkRepository; retriever: Retriever; embeddingModel: string;
   datasetManifest: unknown; appVersion?: string | null; now?: () => Date; id?: () => string;
+  onCreated?: (experiment: ExperimentRecord) => void | Promise<void>;
 }
 
 function errorDetails(error: unknown): { category: string; message: string } {
@@ -75,6 +76,7 @@ export async function runBenchmark(
     startedAt: null, completedAt: null, aggregateMetrics: null, latency: null, errorSummary: null,
   };
   await dependencies.repository.createExperiment(experiment);
+  await dependencies.onCreated?.(experiment);
   if (!canTransitionExperiment(experiment.status, "running")) throw new Error("Invalid experiment transition queued -> running.");
   experiment.status = "running";
   experiment.startedAt = now();
