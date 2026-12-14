@@ -12,13 +12,17 @@ import type { ComparableExperiment } from "../experiments/comparison.js";
 import { experimentRequestSchema, resultsQuerySchema } from "./schemas.js";
 
 const app=express(); const repository=new PostgresBenchmarkRepository(); let activeRun=false;
-app.use(cors({origin:"http://localhost:5173"})); app.use(express.json({limit:"32kb"}));
+const demoMode = process.env.DEMO_MODE?.toLowerCase() === "true";
+const corsOrigins = (process.env.CORS_ORIGIN ?? "").split(",").map((origin) => origin.trim()).filter(Boolean);
+app.use(cors({ origin: (origin, callback) => callback(null, !origin || corsOrigins.length === 0 || corsOrigins.includes(origin)) })); app.use(express.json({limit:"32kb"}));
 app.use((req,res,next)=>{const requestId=randomUUID(); res.locals.requestId=requestId; res.setHeader("X-Request-Id",requestId); next();});
 function ok(res:express.Response,data:unknown,status=200){return res.status(status).json({data,error:null,meta:{requestId:res.locals.requestId}});}
 function fail(res:express.Response,status:number,code:string,message:string){return res.status(status).json({data:null,error:{code,message},meta:{requestId:res.locals.requestId}});}
 function internal(res:express.Response){return fail(res,500,"INTERNAL","An internal error occurred.");}
+app.get("/api/v1/config",(_req,res)=>res.json({demoMode}));
 app.get("/api/v1/models",async(_req,res)=>{try{const r=await pool.query<{model:string}>(`SELECT model FROM doc_embeddings GROUP BY model HAVING count(DISTINCT doc_id)=(SELECT count(*) FROM documents) ORDER BY model`);return ok(res,r.rows.map(x=>x.model));}catch{return internal(res);}});
 app.post("/api/v1/experiments",async(req,res)=>{
+ if(demoMode)return res.status(403).json({code:"DEMO_READ_ONLY"});
  const parsed=experimentRequestSchema.safeParse(req.body); if(!parsed.success)return fail(res,400,"INVALID_INPUT",parsed.error.issues.map(x=>x.message).join("; "));
  if(activeRun)return fail(res,409,"CONFLICT","Another benchmark run is already running.");
  const {label,model,topK,ks}=parsed.data; activeRun=true;
@@ -42,4 +46,5 @@ app.use((error:unknown,_req:express.Request,res:express.Response,_next:express.N
  if(error instanceof SyntaxError && "status" in error && error.status===400)return fail(res,400,"INVALID_INPUT","Malformed JSON request body.");
  return internal(res);
 });
-app.listen(3001,()=>console.log("RAGRE API listening on http://localhost:3001"));
+const port=Number.parseInt(process.env.PORT ?? "3001",10);
+app.listen(port,"0.0.0.0",()=>console.log(`RAGRE API listening on 0.0.0.0:${port}`));

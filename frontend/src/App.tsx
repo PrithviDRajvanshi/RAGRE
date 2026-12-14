@@ -3,7 +3,7 @@ import Heatwave from "./components/Heatwave";
 
 type View = "hero" | "workspace";
 type Phase = "idle" | "hero-out" | "background-out" | "workspace-in" | "workspace-out" | "hero-in";
-const heroPalette = ["#040906", "#0b3d2e", "#2e9e6b", "#c8e26b", "#f5e6a8"];
+const API_BASE = (import.meta.env.VITE_API_URL ?? "").replace(/\/+$/, "");
 
 type Run = {
   id: string;
@@ -48,7 +48,7 @@ const metricLabel = (key: string) => key === "rr" ? "MRR" : key;
 const val = (run: Run, key: string) => run.aggregate_metrics?.metrics?.[key] ?? null;
 
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(url, init);
+  const response = await fetch(`${API_BASE}${url}`, init);
   const body = await response.json();
   if (!response.ok) throw new Error(body.error?.message ?? `HTTP ${response.status}`);
   return body.data as T;
@@ -107,6 +107,7 @@ export default function App() {
     return () => document.documentElement.classList.remove("view-transition-lock");
   }, [phase]);
   const [models, setModels] = useState<string[]>([]);
+  const [demoMode, setDemoMode] = useState<boolean | null>(null);
   const [runs, setRuns] = useState<Run[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [detail, setDetail] = useState<Detail | null>(null);
@@ -135,6 +136,10 @@ export default function App() {
   };
 
   useEffect(() => {
+    fetch(`${API_BASE}/api/v1/config`)
+      .then(response => { if (!response.ok) throw new Error(`HTTP ${response.status}`); return response.json() as Promise<{ demoMode: boolean }>; })
+      .then(config => setDemoMode(config.demoMode))
+      .catch((cause: unknown) => setError((cause as Error).message));
     api<string[]>("/api/v1/models")
       .then(available => { setModels(available); setModel(available[0] ?? ""); })
       .catch((cause: unknown) => setError((cause as Error).message));
@@ -246,12 +251,12 @@ export default function App() {
 
     <section>
       <h2>Start a run</h2>
-      <form onSubmit={start} className="form">
+      {demoMode === null ? <p className="muted">Loading demo settings…</p> : demoMode ? <p className="muted">Read-only demo: saved v1 results on BEIR SciFact. Run it locally to benchmark your own models.</p> : <form onSubmit={start} className="form">
         <label>Label<input value={label} onChange={event => setLabel(event.target.value)} required maxLength={120} /></label>
         <label>Embedding model<select value={model} onChange={event => setModel(event.target.value)} required>{models.map(value => <option key={value}>{value}</option>)}</select></label>
         <label>Top K<input type="number" min={1} max={100} value={topK} onChange={event => setTopK(Number(event.target.value))} /></label>
         <button disabled={busy || !models.length}>{busy ? "Starting…" : "Start benchmark"}</button>
-      </form>
+      </form>}
       {detail && ["queued", "running"].includes(detail.status) && <p role="status">{detail.status}: {detail.progress.done}/{detail.progress.total} queries complete</p>}
     </section>
 
