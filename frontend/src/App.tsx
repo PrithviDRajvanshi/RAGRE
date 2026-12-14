@@ -1,4 +1,9 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import Heatwave from "./components/Heatwave";
+
+type View = "hero" | "workspace";
+type Phase = "idle" | "hero-out" | "background-out" | "workspace-in" | "workspace-out" | "hero-in";
+const heroPalette = ["#040906", "#0b3d2e", "#2e9e6b", "#c8e26b", "#f5e6a8"];
 
 type Run = {
   id: string;
@@ -50,6 +55,57 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 export default function App() {
+  const [view, setView] = useState<View>(() => window.location.hash === "#workspace" ? "workspace" : "hero");
+  const [phase, setPhase] = useState<Phase>("idle");
+  const [heatwaveMounted, setHeatwaveMounted] = useState(() => window.location.hash !== "#workspace");
+  const [reducedMotion, setReducedMotion] = useState(false);
+  const [compact, setCompact] = useState(false);
+  const workspaceHeading = useRef<HTMLHeadingElement>(null);
+  const transitionTimers = useRef<number[]>([]);
+  const phaseRef = useRef<Phase>("idle");
+  const setTransitionPhase = (next: Phase) => { phaseRef.current = next; setPhase(next); };
+  const clearTransitionTimers = () => { transitionTimers.current.forEach(window.clearTimeout); transitionTimers.current = []; };
+  const instant = reducedMotion || compact;
+  const goWorkspace = useCallback((pushHash = true) => {
+    clearTransitionTimers();
+    if (pushHash && window.location.hash !== "#workspace") window.history.pushState(null, "", "#workspace");
+    if (instant) {
+      setHeatwaveMounted(false); setView("workspace"); setTransitionPhase("idle");
+      return;
+    }
+    setView("hero"); setHeatwaveMounted(true); setTransitionPhase("hero-out");
+    transitionTimers.current.push(window.setTimeout(() => setTransitionPhase("background-out"), 600));
+    transitionTimers.current.push(window.setTimeout(() => { setHeatwaveMounted(false); setView("workspace"); setTransitionPhase("workspace-in"); }, 1200));
+    transitionTimers.current.push(window.setTimeout(() => { setTransitionPhase("idle"); workspaceHeading.current?.focus(); }, 1700));
+  }, [instant]);
+  const goHome = useCallback((pushHash = true) => {
+    clearTransitionTimers();
+    if (pushHash && window.location.hash === "#workspace") window.history.pushState(null, "", window.location.pathname + window.location.search);
+    if (instant) {
+      setHeatwaveMounted(false); setView("hero"); setTransitionPhase("idle");
+      return;
+    }
+    setTransitionPhase("workspace-out");
+    transitionTimers.current.push(window.setTimeout(() => { setView("hero"); setHeatwaveMounted(true); setTransitionPhase("hero-in"); }, 500));
+    transitionTimers.current.push(window.setTimeout(() => setTransitionPhase("idle"), 1000));
+  }, [instant]);
+
+  useEffect(() => {
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const width = window.matchMedia("(max-width: 767px)");
+    const update = () => { setReducedMotion(motion.matches); setCompact(width.matches); };
+    update(); motion.addEventListener("change", update); width.addEventListener("change", update);
+    return () => { motion.removeEventListener("change", update); width.removeEventListener("change", update); };
+  }, []);
+  useEffect(() => {
+    const onHash = () => window.location.hash === "#workspace" ? goWorkspace(false) : goHome(false);
+    window.addEventListener("hashchange", onHash);
+    return () => { window.removeEventListener("hashchange", onHash); clearTransitionTimers(); };
+  }, [goHome, goWorkspace]);
+  useEffect(() => {
+    document.documentElement.classList.toggle("view-transition-lock", phase !== "idle");
+    return () => document.documentElement.classList.remove("view-transition-lock");
+  }, [phase]);
   const [models, setModels] = useState<string[]>([]);
   const [runs, setRuns] = useState<Run[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
@@ -166,10 +222,24 @@ export default function App() {
     }
   }
 
-  return <main>
+  return <>
+    {view === "hero" && <div className={`hero-view ${instant ? "static-backdrop" : ""} ${phase === "hero-out" ? "hero-content-out" : ""} ${phase === "hero-in" ? "hero-content-in" : ""}`}>
+      {heatwaveMounted && !instant && <div className={`hero-animation ${phase === "background-out" ? "animation-out" : ""}`}><Heatwave colors={["#040906", "#0b3d2e", "#2e9e6b", "#c8e26b", "#f5e6a8"]} source="bottom" spacing={0.65} spread={0.6} heat={0.8} speed={1} mouseInteraction={true} clickWave={false} stretch={1.8} fill={0.29} haze={0.35} grain={0.11} fade={0.51} mouseStrength={0.45} paused={document.hidden} /></div>}
+      <div className="hero-overlay" />
+      <section className="hero-content">
+        <p className="eyebrow">RAG RELIABILITY ENGINE · v1</p>
+        <h1>Benchmark your retrieval. See what actually changed.</h1>
+        <p className="hero-subline">Reproducible retrieval benchmarks on BEIR SciFact.</p>
+        <div className="hero-actions"><button className="hero-primary" disabled={phase !== "idle"} onClick={() => goWorkspace()}>Try it yourself</button><a href="https://github.com/PrithviDRajvanshi/RAGRE" target="_blank" rel="noreferrer">GitHub ↗</a></div>
+        <div className="hero-stats"><span>300 claims</span><span>5,183 abstracts</span><span>2 models compared</span><span>55 improved · 51 regressed</span></div>
+        <p className="hero-next">v2: bring your own dataset and models.</p>
+      </section>
+    </div>}
+    {view === "workspace" && <main className={`workspace-view ${phase === "workspace-in" ? "workspace-enter" : ""} ${phase === "workspace-out" ? "workspace-leave" : ""}`}>
+    <a className="home-link" href="#" onClick={event => { event.preventDefault(); goHome(); }}>← Home</a>
     <header>
       <p className="eyebrow">RAG RELIABILITY ENGINE</p>
-      <h1>Benchmark workspace</h1>
+      <h1 ref={workspaceHeading} tabIndex={-1}>Benchmark workspace</h1>
       <p>Run and inspect retrieval experiments on SciFact.</p>
     </header>
     {error && <div className="error" role="alert">{error}</div>}
@@ -248,5 +318,6 @@ export default function App() {
         </>}
       </section>
     </div>}
-  </main>;
+  </main>}
+  </>;
 }
