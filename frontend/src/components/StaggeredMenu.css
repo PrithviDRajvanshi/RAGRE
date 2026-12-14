@@ -47,18 +47,26 @@
   object-fit: contain;
 }
 
+.sm-logo-text {
+  color: #fff;
+  font: 700 1.1rem 'DM Mono', monospace;
+  letter-spacing: .12em;
+}
+
 .sm-toggle {
   position: relative;
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
-  background: transparent;
+  background: #0b3d2e;
   border: none;
   cursor: pointer;
   color: #e9e9ef;
   font-weight: 500;
   line-height: 1;
   overflow: visible;
+  padding: 10px 12px;
+  border-radius: 6px;
 }
 
 .sm-toggle:focus-visible {
@@ -271,10 +279,10 @@
   position: relative;
   color: #000;
   font-weight: 600;
-  font-size: 3.5rem;
+  font-size: clamp(2rem, 12vw, 3.5rem);
   cursor: pointer;
   line-height: 1;
-  letter-spacing: -2px;
+  letter-spacing: -0.04em;
   text-transform: uppercase;
   transition:
     background 0.25s,

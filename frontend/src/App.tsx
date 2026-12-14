@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Heatwave from "./components/Heatwave";
+import StaggeredMenu from "./components/StaggeredMenu";
 
 type View = "hero" | "workspace";
 type Phase = "idle" | "hero-out" | "background-out" | "workspace-in" | "workspace-out" | "hero-in";
@@ -89,6 +90,18 @@ export default function App() {
     transitionTimers.current.push(window.setTimeout(() => { setView("hero"); setHeatwaveMounted(true); setTransitionPhase("hero-in"); }, 500));
     transitionTimers.current.push(window.setTimeout(() => setTransitionPhase("idle"), 1000));
   }, [instant]);
+  const scrollToSection = (id: string) => {
+    document.getElementById(id)?.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" });
+  };
+  const openWorkspaceSection = (event: React.MouseEvent<HTMLAnchorElement>, id: string) => {
+    event.preventDefault();
+    if (view === "workspace") {
+      scrollToSection(id);
+      return;
+    }
+    goWorkspace();
+    transitionTimers.current.push(window.setTimeout(() => scrollToSection(id), instant ? 0 : 1750));
+  };
 
   useEffect(() => {
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -228,6 +241,28 @@ export default function App() {
   }
 
   return <>
+    <StaggeredMenu
+      position="right"
+      displaySocials={true}
+      displayItemNumbering={true}
+      menuButtonColor="#fff"
+      openMenuButtonColor="#fff"
+      changeMenuColorOnOpen={true}
+      colors={["#0b3d2e", "#2e9e6b"]}
+      accentColor="#2e9e6b"
+      isFixed={true}
+      items={[
+        { label: "Home", ariaLabel: "Go home", link: "#", onClick: event => { event.preventDefault(); if (view === "workspace") goHome(); } },
+        { label: "Benchmark", ariaLabel: "Open benchmark workspace", link: "#workspace", onClick: event => { event.preventDefault(); if (view === "hero") goWorkspace(); } },
+        { label: "Runs", ariaLabel: "Go to runs", link: "#workspace-runs", onClick: event => openWorkspaceSection(event, "workspace-runs") },
+        { label: "Compare", ariaLabel: "Go to compare", link: "#workspace-compare", onClick: event => openWorkspaceSection(event, "workspace-compare") },
+        { label: "README", ariaLabel: "Open the RAGRE README", link: "https://github.com/PrithviDRajvanshi/RAGRE#readme", target: "_blank" },
+      ]}
+      socialItems={[
+        { label: "GitHub", link: "https://github.com/PrithviDRajvanshi/RAGRE" },
+        { label: "LinkedIn", link: "https://www.linkedin.com/in/YOUR-HANDLE" },
+      ]}
+    />
     {view === "hero" && <div className={`hero-view ${instant ? "static-backdrop" : ""} ${phase === "hero-out" ? "hero-content-out" : ""} ${phase === "hero-in" ? "hero-content-in" : ""}`}>
       {heatwaveMounted && !instant && <div className={`hero-animation ${phase === "background-out" ? "animation-out" : ""}`}><Heatwave colors={["#040906", "#0b3d2e", "#2e9e6b", "#c8e26b", "#f5e6a8"]} source="bottom" spacing={0.65} spread={0.6} heat={0.8} speed={1} mouseInteraction={true} clickWave={false} stretch={1.8} fill={0.29} haze={0.35} grain={0.11} fade={0.51} mouseStrength={0.45} paused={document.hidden} /></div>}
       <div className="hero-overlay" />
@@ -241,7 +276,6 @@ export default function App() {
       </section>
     </div>}
     {view === "workspace" && <main className={`workspace-view ${phase === "workspace-in" ? "workspace-enter" : ""} ${phase === "workspace-out" ? "workspace-leave" : ""}`}>
-    <a className="home-link" href="#" onClick={event => { event.preventDefault(); goHome(); }}>← Home</a>
     <header>
       <p className="eyebrow">RAG RELIABILITY ENGINE</p>
       <h1 ref={workspaceHeading} tabIndex={-1}>Benchmark workspace</h1>
@@ -260,7 +294,7 @@ export default function App() {
       {detail && ["queued", "running"].includes(detail.status) && <p role="status">{detail.status}: {detail.progress.done}/{detail.progress.total} queries complete</p>}
     </section>
 
-    <section>
+    <section id="workspace-runs" className="workspace-anchor">
       <h2>Runs</h2>
       {runsLoading ? <p className="muted">Loading runs…</p> : runs.length === 0 ? <p className="muted">No runs yet.</p> :
         <div className="scroll"><table><thead><tr><th>Run</th><th>Status</th><th>nDCG@10</th><th>MRR</th><th>Recall@10</th><th>p50 ms</th></tr></thead>
@@ -287,7 +321,7 @@ export default function App() {
       <div className="pager"><button onClick={() => setPage(Math.max(1, page - 1))} disabled={page === 1}>Previous</button><span>Page {page}</span><button onClick={() => setPage(page + 1)} disabled={rows.length < 25}>Next</button></div>
     </section>}
 
-    <section>
+    <section id="workspace-compare" className="workspace-anchor">
       <h2>Compare runs</h2>
       <div className="form">
         <label>Baseline<select value={compareIds[0]} onChange={event => setCompareIds([event.target.value, compareIds[1]])}><option value="">Select run</option>{runs.map(run => <option key={run.id} value={run.id}>{run.label}</option>)}</select></label>

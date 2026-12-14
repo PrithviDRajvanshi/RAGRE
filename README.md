@@ -121,7 +121,7 @@ Configure these environment variables in the hosting dashboard (do not commit cr
 - API: `DATABASE_URL` (Neon connection string, including `sslmode=require`), `DEMO_MODE=true`, and `CORS_ORIGIN` (comma-separated allowed frontend origins). Render supplies `PORT`.
 - Static frontend: `VITE_API_URL` set to the API origin, such as `https://your-api.onrender.com`.
 
-Background by React Bits, reactbits.dev.
+Background by React Bits, reactbits.dev. StaggeredMenu by React Bits, reactbits.dev.
 
 ## Limitations
 

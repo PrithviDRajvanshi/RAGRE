@@ -8,6 +8,8 @@ export interface StaggeredMenuItem {
   label: string;
   ariaLabel: string;
   link: string;
+  target?: string;
+  onClick?: React.MouseEventHandler<HTMLAnchorElement>;
 }
 
 export interface StaggeredMenuSocialItem {
@@ -42,7 +44,7 @@ export const StaggeredMenu: React.FC<StaggeredMenuProps> = ({
   displaySocials = true,
   displayItemNumbering = true,
   className,
-  logoUrl = '/src/assets/logos/reactbits-gh-white.svg',
+  logoUrl,
   menuButtonColor = '#fff',
   openMenuButtonColor = '#fff',
   changeMenuColorOnOpen = true,
@@ -72,6 +74,7 @@ export const StaggeredMenu: React.FC<StaggeredMenuProps> = ({
   const toggleBtnRef = useRef<HTMLButtonElement | null>(null);
   const busyRef = useRef(false);
   const itemEntranceTweenRef = useRef<gsap.core.Tween | null>(null);
+  const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   useLayoutEffect(() => {
     const ctx = gsap.context(() => {
@@ -219,6 +222,17 @@ export const StaggeredMenu: React.FC<StaggeredMenuProps> = ({
 
   const playOpen = useCallback(() => {
     if (busyRef.current) return;
+    if (reducedMotion()) {
+      const panel = panelRef.current;
+      if (panel) {
+        gsap.set([panel, ...preLayerElsRef.current], { xPercent: 0, opacity: 1 });
+        gsap.set(panel.querySelectorAll('.sm-panel-itemLabel'), { yPercent: 0, rotate: 0 });
+        gsap.set(panel.querySelectorAll('.sm-panel-list[data-numbering] .sm-panel-item'), { '--sm-num-opacity': 1 });
+        gsap.set(panel.querySelector('.sm-socials-title'), { opacity: 1 });
+        gsap.set(panel.querySelectorAll('.sm-socials-link'), { y: 0, opacity: 1 });
+      }
+      return;
+    }
     busyRef.current = true;
     const tl = buildOpenTimeline();
     if (tl) {
@@ -241,6 +255,11 @@ export const StaggeredMenu: React.FC<StaggeredMenuProps> = ({
     if (!panel) return;
 
     const all: HTMLElement[] = [...layers, panel];
+    if (reducedMotion()) {
+      const offscreen = position === 'left' ? -100 : 100;
+      gsap.set(all, { xPercent: offscreen });
+      return;
+    }
     closeTweenRef.current?.kill();
     const offscreen = position === 'left' ? -100 : 100;
     closeTweenRef.current = gsap.to(all, {
@@ -272,6 +291,10 @@ export const StaggeredMenu: React.FC<StaggeredMenuProps> = ({
     const icon = iconRef.current;
     if (!icon) return;
     spinTweenRef.current?.kill();
+    if (reducedMotion()) {
+      gsap.set(icon, { rotate: opening ? 225 : 0 });
+      return;
+    }
     if (opening) {
       spinTweenRef.current = gsap.to(icon, { rotate: 225, duration: 0.8, ease: 'power4.out', overwrite: 'auto' });
     } else {
@@ -286,6 +309,10 @@ export const StaggeredMenu: React.FC<StaggeredMenuProps> = ({
       colorTweenRef.current?.kill();
       if (changeMenuColorOnOpen) {
         const targetColor = opening ? openMenuButtonColor : menuButtonColor;
+        if (reducedMotion()) {
+          gsap.set(btn, { color: targetColor });
+          return;
+        }
         colorTweenRef.current = gsap.to(btn, {
           color: targetColor,
           delay: 0.18,
@@ -317,6 +344,11 @@ export const StaggeredMenu: React.FC<StaggeredMenuProps> = ({
 
     const currentLabel = opening ? 'Menu' : 'Close';
     const targetLabel = opening ? 'Close' : 'Menu';
+    if (reducedMotion()) {
+      setTextLines([targetLabel, targetLabel]);
+      gsap.set(inner, { yPercent: 0 });
+      return;
+    }
     const cycles = 3;
     const seq: string[] = [currentLabel];
     let last = currentLabel;
@@ -363,8 +395,21 @@ export const StaggeredMenu: React.FC<StaggeredMenuProps> = ({
       animateIcon(false);
       animateColor(false);
       animateText(false);
+      toggleBtnRef.current?.focus();
     }
   }, [playClose, animateIcon, animateColor, animateText, onMenuClose]);
+
+  React.useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeMenu();
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [open, closeMenu]);
 
   React.useEffect(() => {
     if (!closeOnClickAway || !open) return;
@@ -405,15 +450,8 @@ export const StaggeredMenu: React.FC<StaggeredMenuProps> = ({
         })()}
       </div>
       <header className="staggered-menu-header" aria-label="Main navigation header">
-        <div className="sm-logo" aria-label="Logo">
-          <img
-            src={logoUrl || '/src/assets/logos/reactbits-gh-white.svg'}
-            alt="Logo"
-            className="sm-logo-img"
-            draggable={false}
-            width={110}
-            height={24}
-          />
+        <div className="sm-logo" aria-label="RAGRE">
+          {logoUrl ? <img src={logoUrl} alt="RAGRE" className="sm-logo-img" draggable={false} width={110} height={24} /> : <span className="sm-logo-text">RAGRE</span>}
         </div>
         <button
           ref={toggleBtnRef}
@@ -444,9 +482,9 @@ export const StaggeredMenu: React.FC<StaggeredMenuProps> = ({
         <div className="sm-panel-inner">
           <ul className="sm-panel-list" role="list" data-numbering={displayItemNumbering || undefined}>
             {items && items.length ? (
-              items.map((it, idx) => (
+                items.map((it, idx) => (
                 <li className="sm-panel-itemWrap" key={it.label + idx}>
-                  <a className="sm-panel-item" href={it.link} aria-label={it.ariaLabel} data-index={idx + 1}>
+                  <a className="sm-panel-item" href={it.link} target={it.target} rel={it.target === '_blank' ? 'noreferrer' : undefined} aria-label={it.ariaLabel} data-index={idx + 1} tabIndex={open ? 0 : -1} onClick={event => { it.onClick?.(event); closeMenu(); }}>
                     <span className="sm-panel-itemLabel">{it.label}</span>
                   </a>
                 </li>
@@ -465,7 +503,7 @@ export const StaggeredMenu: React.FC<StaggeredMenuProps> = ({
               <ul className="sm-socials-list" role="list">
                 {socialItems.map((s, i) => (
                   <li key={s.label + i} className="sm-socials-item">
-                    <a href={s.link} target="_blank" rel="noopener noreferrer" className="sm-socials-link">
+                    <a href={s.link} target="_blank" rel="noopener noreferrer" className="sm-socials-link" tabIndex={open ? 0 : -1}>
                       {s.label}
                     </a>
                   </li>
