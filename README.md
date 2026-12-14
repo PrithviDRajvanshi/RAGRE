@@ -110,6 +110,19 @@ Compare the run IDs printed by those benchmark commands: `npm run compare -- <ba
 
 To inspect runs in the UI, start the API and UI in separate terminals with `npm run api` and `npm run ui`. The API listens on port 3001; Vite proxies `/api` requests to it.
 
+## Live demo
+
+Try the [RAGRE live demo](https://your-ragre-demo.example.com) (placeholder link; replace it with the deployed static site URL). The hosted site is a read-only view of saved v1 results on BEIR SciFact. The API may take a short time to wake on the first request; later requests should be faster.
+
+For a demo database, prepare the saved results in a migrated source database with experiments labeled `baseline-v2` and `l12-v3`, then run `npm run demo:export`. This writes the ignored `data/demo-seed.sql` file with corpus document text omitted. Point `DATABASE_URL` at the demo database and run `npm run demo:import`; it runs migrations before applying the seed. Both commands can be rerun safely.
+
+Configure these environment variables in the hosting dashboard (do not commit credentials):
+
+- API: `DATABASE_URL` (Neon connection string, including `sslmode=require`), `DEMO_MODE=true`, and `CORS_ORIGIN` (comma-separated allowed frontend origins). Render supplies `PORT`.
+- Static frontend: `VITE_API_URL` set to the API origin, such as `https://your-api.onrender.com`.
+
+Background by React Bits, reactbits.dev. StaggeredMenu by React Bits, reactbits.dev.
+
 ## Limitations
 
 - The reported comparison covers SciFact test only. SciFact is a scientific claim-verification dataset and does not represent every RAG workload.
