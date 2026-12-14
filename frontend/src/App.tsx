@@ -335,8 +335,8 @@ export default function App() {
   }
 
   return <>
-    <div className={`app-heatwave ${instant ? "app-heatwave-static" : ""}`} aria-hidden="true">
-      {!instant && <Heatwave
+    <div className={`app-heatwave ${reducedMotion ? "app-heatwave-static" : ""}`} aria-hidden="true">
+      {!reducedMotion && <Heatwave
         className="app-heatwave-canvas"
         colors={["#040906", "#0b3d2e", "#2e9e6b", "#c8e26b", "#f5e6a8"]}
         source="bottom"
@@ -355,7 +355,7 @@ export default function App() {
         paused={document.hidden}
         dpr={1.5}
       />}
-      <div className={`app-heatwave-overlay ${view === "hero" || instant ? "app-heatwave-overlay-clear" : ""}`} />
+      <div className={`app-heatwave-overlay ${view === "hero" || reducedMotion ? "app-heatwave-overlay-clear" : ""}`} />
     </div>
     <StaggeredMenu
       position="right"
@@ -380,7 +380,7 @@ export default function App() {
         { label: "LinkedIn", link: "https://www.linkedin.com/in/prithvi-rajvanshi-21782529b" },
       ]}
     />
-    {view === "hero" && <div className={`hero-view ${instant ? "static-backdrop" : ""} ${phase === "hero-out" || phase === "background-out" ? "hero-content-out" : ""} ${phase === "hero-in" ? "hero-content-in" : ""}`}>
+    {view === "hero" && <div className={`hero-view ${reducedMotion ? "static-backdrop" : ""} ${phase === "hero-out" || phase === "background-out" ? "hero-content-out" : ""} ${phase === "hero-in" ? "hero-content-in" : ""}`}>
       <div className="hero-overlay" />
       <section className="hero-content">
         <p className="eyebrow">RAG RELIABILITY ENGINE · v1</p>
